@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Traductor Móvil</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent-a: #0f62fe;
+      --accent-b: #0d9488;
+      --danger: #dc2626;
+      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    /* Barra superior minimalista */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .title-group { display: flex; align-items: center; gap: 8px; }
+    .title-group h1 { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+    .pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--accent-a);
+    }
+
+    .icon-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      font-size: 1.05rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    /* Panel desplegable de ajustes */
+    .settings {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .settings.open { display: flex; }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field select, .field input {
+      width: 100%;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+    .settings-row { display: flex; gap: 8px; align-items: center; }
+    .settings-row .field { flex: 1; }
+    .btn-ghost {
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .dimmed { opacity: 0.45; }
+
+    /* Área de conversación (única vista: resultado + historial) */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      max-width: 260px;
+      line-height: 1.5;
+    }
+
+    .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      max-width: 92%;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .bubble.side-a { align-self: flex-start; border-left: 3px solid var(--accent-a); }
+    .bubble.side-b { align-self: flex-end; border-right: 3px solid var(--accent-b); }
+
+    .bubble-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .bubble-orig { font-size: 0.85rem; color: var(--muted); margin-bottom: 5px; }
+    .bubble-trans { font-size: 1.08rem; font-weight: 600; line-height: 1.35; }
+    .replay-btn {
+      background: none;
+      border: none;
+      font-size: 0.95rem;
+      cursor: pointer;
+      padding: 2px 4px;
+      color: var(--accent-a);
+    }
+
+    .live-bar {
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      min-height: 28px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .live-bar.active { color: var(--danger); font-weight: 600; }
+
+    /* Controles inferiores (zona del pulgar) */
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .lang-row select {
+      width: 100%;
+      padding: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .text-row {
+      display: flex;
+      gap: 8px;
+    }
+    .text-row input {
+      flex: 1;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .mic-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mic-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 15px 10px;
+      color: #fff;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .mic-btn:active { transform: scale(0.98); }
+    .mic-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .mic-btn small { font-size: 0.72rem; font-weight: 500; opacity: 0.9; }
+    .mic-a { background: var(--accent-a); }
+    .mic-b { background: var(--accent-b); }
+    .mic-btn.listening {
+      background: var(--danger);
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-group">
+        <h1>Traductor</h1>
+        <span id="enginePill" class="pill">MyMemory</span>
+        <span id="audioPill" class="pill">Altavoz</span>
+      </div>
+      <button id="btnSettings" class="icon-btn" aria-label="Ajustes">⚙</button>
+    </header>
+
+    <section id="settingsPanel" class="settings">
+      <div class="settings-row">
+        <div class="field">
+          <label for="engineSelect">Motor de traducción</label>
+          <select id="engineSelect">
+            <option value="mymemory" selected>MyMemory (Rápido)</option>
+            <option value="gemini">Gemini 3.8 Flash (IA)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="audioMode">Audio</label>
+          <select id="audioMode">
+            <option value="speaker" selected>Altavoz (Anti-eco)</option>
+            <option value="headphones">Audífonos</option>
+            <option value="mute">Solo texto</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="keyField" class="field dimmed">
+        <label for="apiKeyInput">Clave API de Google AI Studio (solo para Gemini)</label>
+        <div class="settings-row">
+          <input type="password" id="apiKeyInput" placeholder="Pega tu clave AIza..." autocomplete="off" />
+          <button id="btnClear" class="btn-ghost" type="button">Limpiar chat</button>
+        </div>
+      </div>
+    </section>
+
+    <main id="chatFeed">
+      <div class="empty-state">
+        Toca un botón de idioma abajo para hablar. El audio saldrá por el altavoz o por tus audífonos automáticamente.
+      </div>
+    </main>
+
+    <div id="liveBar" class="live-bar"></div>
+
+    <footer>
+      <div class="lang-row">
+        <select id="langA" aria-label="Idioma A"></select>
+        <button id="btnSwap" class="icon-btn" title="Intercambiar idiomas">⇄</button>
+        <select id="langB" aria-label="Idioma B"></select>
+      </div>
+
+      <div class="text-row">
+        <input type="text" id="manualInput" placeholder="O escribe aquí (traduce de izq. a der.)..." />
+        <button id="btnSendText" class="btn-ghost" type="button">Enviar</button>
+      </div>
+
+      <div class="mic-row">
+        <button id="btnMicA" class="mic-btn mic-a" type="button">
+          <span id="labelMicA">Hablar Español</span>
+          <small>Toca para hablar</small>
+        </button>
+        <button id="btnMicB" class="mic-btn mic-b" type="button">
+          <span id="labelMicB">Hablar Inglés</span>
+          <small>Toca para hablar</small>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const LANGS = [
+      { api: "es", speech: "es-ES", name: "Español" },
+      { api: "en", speech: "en-US", name: "Inglés" },
+      { api: "fr", speech: "fr-FR", name: "Francés" },
+      { api: "pt", speech: "pt-BR", name: "Portugués" },
+      { api: "de", speech: "de-DE", name: "Alemán" },
+      { api: "it", speech: "it-IT", name: "Italiano" },
+      { api: "zh-CN", speech: "zh-CN", name: "Chino" },
+      { api: "ja", speech: "ja-JP", name: "Japonés" },
+      { api: "ko", speech: "ko-KR", name: "Coreano" },
+      { api: "ru", speech: "ru-RU", name: "Ruso" },
+      { api: "ar", speech: "ar-SA", name: "Árabe" },
+      { api: "hi", speech: "hi-IN", name: "Hindi" }
+    ];
+
+    const btnSettings = document.getElementById("btnSettings");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const engineSelect = document.getElementById("engineSelect");
+    const audioMode = document.getElementById("audioMode");
+    const enginePill = document.getElementById("enginePill");
+    const audioPill = document.getElementById("audioPill");
+    const keyField = document.getElementById("keyField");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const btnClear = document.getElementById("btnClear");
+    const chatFeed = document.getElementById("chatFeed");
+    const liveBar = document.getElementById("liveBar");
+    const langA = document.getElementById("langA");
+    const langB = document.getElementById("langB");
+    const btnSwap = document.getElementById("btnSwap");
+    const manualInput = document.getElementById("manualInput");
+    const btnSendText = document.getElementById("btnSendText");
+    const btnMicA = document.getElementById("btnMicA");
+    const btnMicB = document.getElementById("btnMicB");
+    const labelMicA = document.getElementById("labelMicA");
+    const labelMicB = document.getElementById("labelMicB");
+
+    LANGS.forEach((l, i) => {
+      langA.add(new Option(l.name, i));
+      langB.add(new Option(l.name, i));
+    });
+    langA.value = 0; // Español
+    langB.value = 1; // Inglés
+
+    // Cargar preferencias guardadas
+    apiKeyInput.value = localStorage.getItem("mob_gemini_key") || "";
+    engineSelect.value = localStorage.getItem("mob_engine") || "mymemory";
+    audioMode.value = localStorage.getItem("mob_audio") || "speaker";
+
+    let recognition = null;
+    let activeSide = null;
+    let isSpeaking = false;
+    let audioUnlocked = false;
+    let history = [];
+
+    function syncUI() {
+      labelMicA.textContent = `Hablar ${LANGS[langA.value].name}`;
+      labelMicB.textContent = `Hablar ${LANGS[langB.value].name}`;
+      const isGem = engineSelect.value === "gemini";
+      keyField.classList.toggle("dimmed", !isGem);
+      enginePill.textContent = isGem ? "Gemini 3.8" : "MyMemory";
+      const audioLabels = { speaker: "Altavoz", headphones: "Audífonos", mute: "Silencio" };
+      audioPill.textContent = audioLabels[audioMode.value];
+    }
+
+    btnSettings.addEventListener("click", () => settingsPanel.classList.toggle("open"));
+
+    engineSelect.addEventListener("change", () => {
+      localStorage.setItem("mob_engine", engineSelect.value);
+      syncUI();
+    });
+
+    audioMode.addEventListener("change", () => {
+      localStorage.setItem("mob_audio", audioMode.value);
+      syncUI();
+    });
+
+    apiKeyInput.addEventListener("input", () => {
+      localStorage.setItem("mob_gemini_key", apiKeyInput.value.trim());
+    });
+
+    langA.addEventListener("change", syncUI);
+    langB.addEventListener("change", syncUI);
+    btnSwap.addEventListener("click", () => {
+      const tmp = langA.value;
+      langA.value = langB.value;
+      langB.value = tmp;
+      syncUI();
+    });
+
+    btnClear.addEventListener("click", () => {
+      history = [];
+      chatFeed.innerHTML = '<div class="empty-state">Conversación reiniciada. Toca un botón para hablar.</div>';
+      liveBar.textContent = "";
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function setMicDisabled(disabled) {
+      btnMicA.disabled = disabled;
+      btnMicB.disabled = disabled;
+    }
+
+    // Desbloquea síntesis de voz en móviles al primer toque del usuario
+    function unlockSpeech() {
+      if (audioUnlocked || !("speechSynthesis" in window)) return;
+      const silent = new SpeechSynthesisUtterance("");
+      window.speechSynthesis.speak(silent);
+      audioUnlocked = true;
+    }
+
+    function pickBestVoice(langCode) {
+      const voices = window.speechSynthesis.getVoices();
+      const shortLang = langCode.split("-")[0].toLowerCase();
+      const matching = voices.filter(v => v.lang.toLowerCase().startsWith(shortLang));
+      if (!matching.length) return null;
+      return (
+        matching.find(v => /natural|neural|google/i.test(v.name) && v.lang.toLowerCase() === langCode.toLowerCase()) ||
+        matching.find(v => /natural|neural|google/i.test(v.name)) ||
+        matching.find(v => v.lang.toLowerCase() === langCode.toLowerCase()) ||
+        matching[0]
+      );
+    }
+
+    function speakText(text, langCode) {
+      if (audioMode.value === "mute" || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = langCode;
+      const best = pickBestVoice(langCode);
+      if (best) utter.voice = best;
+
+      // En modo altavoz bloquea el micrófono mientras habla para evitar eco
+      if (audioMode.value === "speaker") {
+        isSpeaking = true;
+        setMicDisabled(true);
+        utter.onend = utter.onerror = () => {
+          setTimeout(() => {
+            isSpeaking = false;
+            setMicDisabled(false);
+          }, 300);
+        };
+      }
+      window.speechSynthesis.speak(utter);
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 7000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function translateWithMyMemory(text, src, dst) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${src.api}|${dst.api}`;
+      const res = await fetchWithTimeout(url, {}, 7000);
+      const data = await res.json();
+      return data?.responseData?.translatedText || text;
+    }
+
+    async function translateWithGemini(text, src, dst, apiKey) {
+      const ctx = history
+        .slice(-6)
+        .map((h, i) => `${i + 1}. [${h.pair}] "${h.orig}" -> "${h.trans}"`)
+        .join("\n");
+
+      const prompt = `Traduce del ${src.name} al ${dst.name} de forma natural y precisa, manteniendo el tono y contexto.
+${ctx ? "Contexto reciente:\n" + ctx + "\n" : ""}
+Responde SOLO con la traducción final, sin comillas ni explicaciones.
+Frase: "${text}"`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2 }
+        })
+      };
+
+      for (let intento = 1; intento <= 2; intento++) {
+        const res = await fetchWithTimeout(url, payload, 7000);
+        const data = await res.json();
+        if (res.ok) {
+          return (data?.candidates?.[0]?.content?.parts?.[0]?.text || text).trim();
+        }
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        if ((res.status === 503 || res.status === 429 || /high demand/i.test(msg)) && intento === 1) {
+          await new Promise(r => setTimeout(r, 900));
+          continue;
+        }
+        throw new Error(msg);
+      }
+    }
+
+    function addBubble(side, pair, orig, trans, dstSpeech, engineLabel) {
+      const empty = chatFeed.querySelector(".empty-state");
+      if (empty) empty.remove();
+
+      const div = document.createElement("div");
+      div.className = `bubble side-${side}`;
+      div.innerHTML = `
+        <div class="bubble-meta">
+          <span>${escapeHtml(pair)} · ${escapeHtml(engineLabel)}</span>
+          <button class="replay-btn" title="Repetir audio">🔊</button>
+        </div>
+        <div class="bubble-orig">${escapeHtml(orig)}</div>
+        <div class="bubble-trans">${escapeHtml(trans)}</div>
+      `;
+      div.querySelector(".replay-btn").addEventListener("click", () => {
+        const prev = audioMode.value;
+        if (prev === "mute") {
+          const u = new SpeechSynthesisUtterance(trans);
+          u.lang = dstSpeech;
+          window.speechSynthesis.speak(u);
+        } else {
+          speakText(trans, dstSpeech);
+        }
+      });
+
+      chatFeed.appendChild(div);
+      chatFeed.scrollTop = chatFeed.scrollHeight;
+    }
+
+    async function processTranslation(text, side) {
+      const clean = text.trim();
+      if (!clean) return;
+
+      const src = LANGS[side === "a" ? langA.value : langB.value];
+      const dst = LANGS[side === "a" ? langB.value : langA.value];
+      const apiKey = apiKeyInput.value.trim();
+      const wantsGemini = engineSelect.value === "gemini";
+
+      liveBar.classList.remove("active");
+      liveBar.textContent = "Traduciendo...";
+
+      try {
+        let translated = "";
+        let engineUsed = "MyMemory";
+
+        if (!wantsGemini || apiKey.length <= 10) {
+          translated = await translateWithMyMemory(clean, src, dst);
+        } else {
+          try {
+            translated = await translateWithGemini(clean, src, dst, apiKey);
+            engineUsed = "Gemini";
+          } catch {
+            translated = await translateWithMyMemory(clean, src, dst);
+            engineUsed = "MyMemory (respaldo)";
+          }
+        }
+
+        const pair = `${src.name} → ${dst.name}`;
+        history.push({ pair, orig: clean, trans: translated });
+        if (history.length > 6) history.shift();
+
+        addBubble(side, pair, clean, translated, dst.speech, engineUsed);
+        liveBar.textContent = "";
+        speakText(translated, dst.speech);
+      } catch (err) {
+        liveBar.textContent = "Sin conexión al traducir.";
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function startMic(side) {
+      unlockSpeech();
+      if (!SpeechRecognition) {
+        liveBar.textContent = "Usa Google Chrome o Edge para reconocimiento de voz.";
+        return;
+      }
+      if (isSpeaking) return;
+
+      if (activeSide && recognition) {
+        const wasSame = activeSide === side;
+        recognition.stop();
+        if (wasSame) return;
+      }
+
+      window.speechSynthesis.cancel();
+      const src = LANGS[side === "a" ? langA.value : langB.value];
+      const btn = side === "a" ? btnMicA : btnMicB;
+
+      recognition = new SpeechRecognition();
+      recognition.lang = src.speech;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        activeSide = side;
+        btn.classList.add("listening");
+        liveBar.classList.add("active");
+        liveBar.textContent = `Escuchando (${src.name})...`;
+      };
+
+      recognition.onresult = (e) => {
+        let finalStr = "";
+        let interimStr = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalStr += t;
+          else interimStr += t;
+        }
+        liveBar.textContent = finalStr || interimStr;
+        if (finalStr) processTranslation(finalStr, side);
+      };
+
+      recognition.onerror = (e) => {
+        liveBar.classList.remove("active");
+        liveBar.textContent = e.error === "not-allowed"
+          ? "Permite el micrófono en tu navegador."
+          : "No se captó voz. Intenta de nuevo.";
+      };
+
+      recognition.onend = () => {
+        btn.classList.remove("listening");
+        activeSide = null;
+      };
+
+      recognition.start();
+    }
+
+    btnMicA.addEventListener("click", () => startMic("a"));
+    btnMicB.addEventListener("click", () => startMic("b"));
+
+    btnSendText.addEventListener("click", () => {
+      unlockSpeech();
+      const txt = manualInput.value.trim();
+      if (!txt) return;
+      manualInput.value = "";
+      processTranslation(txt, "a");
+    });
+
+    manualInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") btnSendText.click();
+    });
+
+    syncUI();
+  </script>
+</body>
+</html>
